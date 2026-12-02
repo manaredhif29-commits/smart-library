@@ -1,16 +1,7 @@
-from ui import books_tab, members_tab, loans_tab, reservations_tab, history_tab, dashboard_tab
 import tkinter as tk
 from tkinter import ttk
 from services import LibraryService
-
-# We will create these tab files in the upcoming steps.
-# For now, we use simple placeholder frames so the app runs.
-class PlaceholderFrame(ttk.Frame):
-    def __init__(self, parent, title):
-        super().__init__(parent)
-        ttk.Label(self, text=f"{title} Tab (Coming Soon)", font=("Arial", 16)).pack(pady=50)
-    def refresh(self):
-        pass
+from ui import books_tab, members_tab, loans_tab, reservations_tab, history_tab, dashboard_tab
 
 
 class App(tk.Tk):

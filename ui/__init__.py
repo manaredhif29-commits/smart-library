@@ -35,6 +35,9 @@ class App(tk.Tk):
         self.tabs["Reservations"] = reservations_tab.build(self.nb, self.service)
         self.tabs["History"] = history_tab.build(self.nb, self.service)
 
+        for name, frame in self.tabs.items():
+            self.nb.add(frame, text=f" {name} ")
+
         # Bind tab change event to trigger refresh
         self.nb.bind("<<NotebookTabChanged>>", self._on_tab_change)
 

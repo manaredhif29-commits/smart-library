@@ -2,7 +2,6 @@ from advanced import fuzzy_search_books
 import tkinter as tk
 from tkinter import ttk, messagebox
 from models import Book
-from advanced_stub import fuzzy_search_books  # Student B's boundary
 
 
 def build(nb, service):

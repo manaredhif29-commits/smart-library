@@ -42,7 +42,11 @@ def build(nb, service):
     create_card(kpi_frame, "Members", kpis["members"], 3)
     create_card(kpi_frame, "Active Loans", kpis["active_loans"], 4)
     create_card(kpi_frame, "Late Loans", kpis["late_loans"], 5)
-
+    # ==========================================
+    # 1.5 ALERTS AREA (Middle-Top)
+    # ==========================================
+    alerts_container = ttk.LabelFrame(frame, text="System Alerts")
+    alerts_container.pack(fill="x", padx=10, pady=5)
     # ==========================================
     # 2. CHARTS AREA (Middle)
     # ==========================================
