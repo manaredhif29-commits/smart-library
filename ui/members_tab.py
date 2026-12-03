@@ -1,10 +1,13 @@
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk, messagebox, filedialog
 from models import Member
 from datetime import date
+from advanced import recommend_for_member  # Student B's recommendations
+import covers
+import exports
 
 
-def build(nb, service):
+def build(nb, service, readonly=False):
     """Builds the Members tab and returns the frame."""
     frame = ttk.Frame(nb)
 
@@ -14,7 +17,7 @@ def build(nb, service):
     top = ttk.Frame(frame)
     top.pack(fill="x", padx=6, pady=6)
     
-    ttk.Label(top, text="Search by Name:").pack(side="left", padx=4)
+    ttk.Label(top, text="Search by name or ID (e.g. 3 or ADH-0003):").pack(side="left", padx=4)
     q_var = tk.StringVar()
     ttk.Entry(top, textvariable=q_var, width=30).pack(side="left", padx=4)
     ttk.Button(top, text="Search", command=lambda: refresh()).pack(side="left", padx=4)
@@ -44,7 +47,10 @@ def build(nb, service):
     
     for i, f in enumerate(fields):
         ttk.Label(form, text=f.title()).grid(row=i // 2, column=(i % 2) * 2, padx=6, pady=6, sticky="e")
-        ttk.Entry(form, textvariable=vars_[f], width=35).grid(row=i // 2, column=(i % 2) * 2 + 1, padx=6, pady=6)
+        entry = ttk.Entry(form, textvariable=vars_[f], width=35)
+        entry.grid(row=i // 2, column=(i % 2) * 2 + 1, padx=6, pady=6)
+        if readonly:          # librarians can look at members but not edit them
+            entry.configure(state="readonly")
 
     selected = {"id": None, "joined": None}
 
@@ -130,13 +136,68 @@ def build(nb, service):
                 f"{l['penalty']:.2f}"
             ))
 
+    def export_statement():
+        if not selected["id"]:
+            messagebox.showwarning("Warning", "Please select a member first.")
+            return
+        name = vars_["name"].get()
+        path = filedialog.asksaveasfilename(
+            defaultextension=".pdf", filetypes=[("PDF Files", "*.pdf")],
+            initialfile=f"statement_{name.replace(' ', '_')}.pdf",
+            title="Save loan statement")
+        if not path:
+            return
+        member = {"id": selected["id"], "name": name,
+                  "email": vars_["email"].get()}
+        try:
+            exports.export_member_statement(member, service.member_loans(selected["id"]), path)
+            messagebox.showinfo("Success", f"Statement saved to {path}")
+        except Exception as e:
+            messagebox.showerror("Error", str(e))
+
+    def show_recommendations():
+        if not selected["id"]:
+            messagebox.showwarning("Warning", "Please select a member first.")
+            return
+
+        recs = recommend_for_member(selected["id"], 6)
+        win = tk.Toplevel(frame)
+        win.title(f"Recommended for {vars_['name'].get()}")
+
+        if not recs:
+            ttk.Label(win, padding=25, justify="center",
+                      text="No recommendations yet.\nThis member has no loan history, "
+                           "or has already borrowed every available book they might like."
+                      ).pack()
+            return
+
+        ttk.Label(win, text="Books you may like, based on this member's loan history",
+                  font=("Arial", 11, "bold")).pack(padx=12, pady=(12, 0))
+        row = ttk.Frame(win)
+        row.pack(padx=10, pady=10)
+        for b in recs:
+            cell = ttk.Frame(row)
+            cell.pack(side="left", padx=6, anchor="n")
+            photo = covers.cover_photo(b.title, b.author, b.category, (110, 155))
+            pic = ttk.Label(cell, image=photo)
+            pic.image = photo  # keep a reference or Tkinter drops the picture
+            pic.pack()
+            ttk.Label(cell, text=b.title, wraplength=110, justify="center",
+                      font=("Arial", 9, "bold")).pack()
+            ttk.Label(cell, text=f"{b.author}\n{b.category}  |  {b.available} available",
+                      wraplength=110, justify="center", foreground="#555555").pack()
+
     # Buttons
     btns = ttk.Frame(form)
     btns.grid(row=3, column=0, columnspan=4, pady=8)
-    ttk.Button(btns, text="Save / Update", command=save_member).pack(side="left", padx=4)
-    ttk.Button(btns, text="Delete", command=delete_member).pack(side="left", padx=4)
+    if not readonly:
+        ttk.Button(btns, text="Save / Update", command=save_member).pack(side="left", padx=4)
+        ttk.Button(btns, text="Delete", command=delete_member).pack(side="left", padx=4)
     ttk.Button(btns, text="View History", command=show_history).pack(side="left", padx=4)
-    ttk.Button(btns, text="Clear Form", command=clear_form).pack(side="left", padx=4)
+    ttk.Button(btns, text="Recommendations", command=show_recommendations).pack(side="left", padx=4)
+    ttk.Button(btns, text="Statement (PDF)", command=export_statement).pack(side="left", padx=4)
+    if not readonly:
+        ttk.Button(btns, text="Clear Form", command=clear_form).pack(side="left", padx=4)
 
     # ==========================================
     # 4. REFRESH LOGIC
@@ -145,9 +206,7 @@ def build(nb, service):
         tree.delete(*tree.get_children())
         query = q_var.get().strip().lower()
         
-        members = service.list_members()
-        if query:
-            members = [m for m in members if query in m.name.lower()]
+        members = service.search_members(query)   # by name or identifier
 
         for m in members:
             tree.insert("", "end", values=(

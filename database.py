@@ -69,5 +69,13 @@ def init_db() -> None:
             detail TEXT,
             ts TEXT DEFAULT (datetime('now'))
         );
+
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            username TEXT UNIQUE NOT NULL,
+            password_hash TEXT NOT NULL,        -- salt$pbkdf2-sha256 (never the plain password)
+            role TEXT NOT NULL,                 -- admin | librarian | member
+            member_id INTEGER REFERENCES members(id) ON DELETE SET NULL
+        );
         """)
         conn.commit()

@@ -29,16 +29,42 @@ def build(nb, service):
     end_var = tk.StringVar()
     ttk.Entry(top, textvariable=end_var, width=12).grid(row=0, column=5, padx=6, pady=6)
     
-    # Filter Button
+    # Member and book filters
+    ttk.Label(top, text="Member:").grid(row=1, column=0, padx=6, pady=6, sticky="e")
+    member_cb = ttk.Combobox(top, width=22, state="readonly")
+    member_cb.grid(row=1, column=1, padx=6, pady=6)
+    ttk.Label(top, text="Book:").grid(row=1, column=2, padx=6, pady=6, sticky="e")
+    book_cb = ttk.Combobox(top, width=30, state="readonly")
+    book_cb.grid(row=1, column=3, columnspan=2, padx=6, pady=6, sticky="w")
+
+    members_map, books_map = {}, {}
+
+    def reload_filters():
+        """Fill the member/book lists (keeps the current choice if it still exists)."""
+        members_map.clear(); books_map.clear()
+        members_map.update({m.name: m.id for m in service.list_members()})
+        books_map.update({b.title: b.id for b in service.list_books()})
+        member_cb["values"] = ["All"] + sorted(members_map)
+        book_cb["values"] = ["All"] + sorted(books_map)
+        if member_cb.get() not in member_cb["values"]: member_cb.set("All")
+        if book_cb.get() not in book_cb["values"]: book_cb.set("All")
+
+    def reset_filters():
+        type_var.set("All"); start_var.set(""); end_var.set("")
+        member_cb.set("All"); book_cb.set("All")
+        refresh()
+
+    # Filter Buttons
     ttk.Button(top, text="Apply Filter", command=lambda: refresh()).grid(row=0, column=6, padx=10, pady=6)
+    ttk.Button(top, text="Reset", command=reset_filters).grid(row=1, column=6, padx=10, pady=6)
 
     # ==========================================
     # 2. TABLE
     # ==========================================
-    cols = ("id", "timestamp", "type", "book_id", "member_id", "detail")
+    cols = ("id", "timestamp", "type", "book", "member", "detail")
     tree = ttk.Treeview(frame, columns=cols, show="headings", height=15)
-    
-    widths = (40, 130, 100, 60, 70, 400)
+
+    widths = (40, 130, 100, 180, 130, 330)
     for c, w in zip(cols, widths):
         tree.heading(c, text=c.title().replace("_", " "))
         tree.column(c, width=w, anchor="center" if c != "detail" else "w")
@@ -92,19 +118,23 @@ def build(nb, service):
     # ==========================================
     def refresh():
         tree.delete(*tree.get_children())
-        
+        reload_filters()
+
         op = type_var.get()
         start = start_var.get().strip() or None
         end = end_var.get().strip() or None
-        
+        member_id = members_map.get(member_cb.get())   # None when "All"
+        book_id = books_map.get(book_cb.get())
+
         # Call the service
-        rows = service.history(op_type=op, start=start, end=end)
+        rows = service.history(op_type=op, start=start, end=end,
+                               member_id=member_id, book_id=book_id)
         current_data["rows"] = rows
         
         for r in rows:
             tree.insert("", "end", values=(
-                r["id"], r["ts"], r["op_type"], 
-                r["book_id"] or "-", r["member_id"] or "-", r["detail"]
+                r["id"], r["ts"], r["op_type"],
+                r["book_title"] or "-", r["member_name"] or "-", r["detail"]
             ))
 
     frame.refresh = refresh

@@ -79,6 +79,7 @@ def build(nb, service):
     # Color tags for statuses
     tree.tag_configure("fulfilled", background="#d4edda") # Green
     tree.tag_configure("cancelled", foreground="#999999") # Grey text
+    tree.tag_configure("available", background="#FFF9C4") # Yellow: book is ready for pickup
 
     # ==========================================
     # 3. ACTIONS (Cancel Button)
@@ -94,10 +95,10 @@ def build(nb, service):
             
         values = tree.item(sel[0], "values")
         res_id = int(values[0])
-        status = values[4]
-        
-        if status != "pending":
-            messagebox.showwarning("Warning", "You can only cancel 'pending' reservations.")
+        status = str(values[4]).lower()
+
+        if status not in ("pending", "available"):
+            messagebox.showwarning("Warning", "You can only cancel pending or available reservations.")
             return
             
         if messagebox.askyesno("Confirm", "Are you sure you want to cancel this reservation?"):
@@ -128,6 +129,8 @@ def build(nb, service):
                 tree.item(item, tags=("fulfilled",))
             elif r["status"] == "cancelled":
                 tree.item(item, tags=("cancelled",))
+            elif r["status"] == "available":
+                tree.item(item, tags=("available",))
 
     frame.refresh = refresh
     refresh()
